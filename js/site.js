@@ -45,6 +45,7 @@
   let gl = false;                                                   // no WebGL: no eye to open, so it starts at the lines
   const root = document.documentElement, B = document.body.classList, lines = $$('.line'), back = $('.back'), look = $('.look'), cv = $('#eye');
   const mq = matchMedia('(prefers-reduced-motion: reduce)'); let still = (localStorage.getItem('bxne:still') ?? String(mq.matches)) === 'true';
+  let resized = true; new ResizeObserver(() => { resized = true; }).observe(look);   // the page's real box: on a phone it can differ from innerHeight while the address bar moves
   let vw = 0, vh = 0, small = false, at = 'eye', lookAt = -1;      // at: 'eye', 'lines', or a place's id
   let T = 0, aim = 0;                                               // the opening, 0 shut .. 1 unrolled; it always runs toward aim
   const OPEN = 1.7, SHUT = 1.25, WIDE = 0.3, idx = (id) => places.findIndex((p) => p.id === id);
@@ -53,8 +54,8 @@
      look at can never slide it out from under the pointer (it always still covers its old place). */
   const tall = [], pace = [], goal = []; let moving = false;
   function heights(jump) {
-    vw = innerWidth; vh = innerHeight; small = vw <= 860 || vw <= vh;
-    const line = vh / N, thin = small ? clamp(vh * 0.042, 30, 36) : clamp(vh * 0.038, 30, 54), open = vh - thin * (N - 1), i = idx(at);
+    const box = look.getBoundingClientRect(); vw = box.width; vh = box.height; resized = false; small = vw <= vh || (vw <= 860 && vh > 480);   /* (a phone on its side is a short, wide page; site.css asks the same) */
+    const line = vh / N, thin = small ? 14 : vh <= 480 ? 10 : clamp(vh * 0.038, 30, 54), open = vh - thin * (N - 1), i = idx(at);
     const wide = (vh * 1.9) / (N + 0.9), rest = (vh - wide) / (N - 1); let y = 0, my = vh - line / 2;
     lines.forEach((l, k) => { const h = i >= 0 ? (k === i ? open : thin) : lookAt >= 0 && !small ? (k === lookAt ? wide : rest) : line; goal[k] = h; if (k === i) my = y + (small ? 46 : max(56, vh * 0.082)); y += h; });
     const s = root.style; s.setProperty('--line', line + 'px'); s.setProperty('--thin', thin + 'px'); s.setProperty('--open', open + 'px');
@@ -118,9 +119,17 @@
   look.onpointerdown = () => { held = true; }; addEventListener('pointerup', () => { held = false; }); addEventListener('pointercancel', () => { held = false; });
   const ball = $('.back .ball'); let bx = 0, by = 0, winkAt = performance.now() + 4000;
 
+  /* A phone that cannot keep up gets fewer pixels, in at most two steps. If that does not make it
+     faster (a battery saver holds every page to 30), it goes back to full sharpness for good. */
+  let sum = 0, count = -20, first = 0, settled = !(devicePixelRatio > 2);
+  function pacing(dt) {
+    if (settled || ++count <= 0) return; sum += dt; if (count < 45) return; const avg = sum / count, slow = avg > 1 / 45; sum = 0; count = -8;
+    if (!first) { if (slow) { first = avg; Eye3D.quality = 0.72; } return; }
+    if (avg > first * 0.8) { Eye3D.quality = 1; settled = true; } else if (slow && Eye3D.quality > 0.6) Eye3D.quality = 0.52; else settled = true;
+  }
   function frame(now) {
     requestAnimationFrame(frame); const dt = min(0.05, (now - last) / 1000); last = now;
-    if (vw !== innerWidth || vh !== innerHeight) { B.add('is-still'); heights(true); void lines[0].offsetHeight; B.toggle('is-still', still); }
+    if (resized) { B.add('is-still'); heights(true); void lines[0].offsetHeight; B.toggle('is-still', still); }
     if (moving) glide(dt);
     if (T !== aim) T = aim > T ? min(1, T + dt / OPEN) : max(0, T - dt / SHUT);
     if ((T > 0.9) !== named) { named = !named; B.toggle('is-named', named); }
@@ -132,12 +141,12 @@
       if (now > winkAt && !still) { back.classList.toggle('is-blink'); winkAt = now + (back.classList.contains('is-blink') ? 130 : 3000 + random() * 5000); }
       return;
     }
-    if (!gl) return;
+    if (!gl) return; if (dt) pacing(dt);
 
     /* The opening, as one number. Clench; lids thrown wide while the spiral spins up and outgrows
        its rim; then it unrolls, the pupil widening and rolling away off the top. */
     const clench = step(0, 0.1, T) * (1 - step(0.1, 0.2, T)), calm = 1 - step(0, 0.09, T), sheet = step(0.09, 0.2, T), wide = clamp((T - 0.1) / 0.32), un = step(0.3, 1, T), grow = step(0.12, 0.42, T), climb = 1 - step(0.6, 0.98, T);   // climb: the turns part into lines only once the center is off the top
-    const w0 = small ? min(vw * 1.12, vh * 0.8) : min(vw * 0.78, vh * 1.2), R0 = w0 * 0.222, R1 = vh / N / 0.221453, R = exp(mix(log(R0), log(R1), step(0.1, 0.9, T))), cx = vw / 2, cy = vh * (small ? 0.38 : 0.43) * (1 - step(0.42, 1, T));
+    const w0 = small ? min(vw * 0.97, vh * 0.8) : min(vw * 0.78, vh * 1.2), R0 = w0 * 0.222, R1 = vh / N / 0.221453, R = exp(mix(log(R0), log(R1), step(0.1, 0.9, T))), cx = vw / 2, cy = vh * (small ? 0.38 : 0.43) * (1 - step(0.42, 1, T));
     const bend = un >= 0.9995 ? 1e6 : vh * 0.62 * tan((un * PI) / 2), rim = R * 0.99 * exp(grow * log((hypot(vw, vh) * 1.3) / (R0 * 0.99)));
     if (T > 0 && un === 0) spin %= TAU;
     if (!still) spin += (0.42 + 7.5 * step(0.08, 0.3, T) * (1 - step(0.4, 0.85, T))) * dt * (T > 0 && !aim ? -1 : 1);

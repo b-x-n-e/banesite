@@ -10,6 +10,7 @@
 window.Live = (() => {
   const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
   const { min, max, sin, cos, PI, hypot, round } = Math, INK = '#050405', BONE = '#ece6da';
+  const narrow = () => innerWidth <= innerHeight || (innerWidth <= 860 && innerHeight > 480);   // the phone layout, as in site.css
   let name = 'yourname', still = false, on = null, raf = 0;
   const parts = {}, named = [];
   const chips = (label, key, list, first = 0) => `<div class="chips" role="group" aria-label="${label}">${list.map((t, i) => `<button class="btn is-line" data-${key}="${i}" aria-pressed="${i === first}">${t}</button>`).join('')}</div>`;
@@ -26,7 +27,7 @@ window.Live = (() => {
       const M = 44; let W = 0, H = 0, k = 1, size = 10, base = 0, wide = 0, kind = 1, px = 0, py = 0, tx = 0, ty = 0, held = -9e9, haloFor = '', coil = null;
       const face = (c) => { c.font = `600 ${size}px Familjen`; if ('letterSpacing' in c) c.letterSpacing = -0.05 * size + 'px'; c.textBaseline = 'alphabetic'; };
       const fit = () => {
-        W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; k = min(2, devicePixelRatio || 1);
+        W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; k = min(3, devicePixelRatio || 1);
         const w = round((W + 2 * M) * k), h = round((H + 2 * M) * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
         size = 100; face(g); const m = max(40, g.measureText(name).width) / 100; size = min(H / 0.96, (W * 0.95) / m); base = H / 2 + size * 0.255; wide = m * size;
         field.style.fontSize = size + 'px'; coil = new Path2D(); const p = size * 0.2, turns = hypot(W, H) / p + 2;
@@ -67,7 +68,7 @@ window.Live = (() => {
     ctl: chips('Entrance', 'come', ['Slide', 'Drop', 'Swing', 'Flip']),
     wire(root) {
       const box = $('.chat', root), feed = $('.feed', box), form = $('form', box), field = $('input', form); let i = 0, how = 0, next = 0, rows = 4, rh = 60;
-      const fit = () => { if (!box.clientHeight) return; const least = innerWidth <= 860 ? 58 : max(54, innerHeight * 0.066); rows = max(innerWidth <= 860 ? 1 : 3, min(7, Math.floor(box.clientHeight / least) - 1)); rh = box.clientHeight / (rows + 1); box.style.setProperty('--rh', rh + 'px'); while (feed.children.length < rows + 1) add(SAID[i++ % SAID.length], false); };
+      const fit = () => { if (!box.clientHeight) return; const slim = narrow() || innerHeight <= 480, least = slim ? 42 : max(54, innerHeight * 0.066); rows = max(slim ? 1 : 3, min(7, Math.floor(box.clientHeight / least) - 1)); rh = box.clientHeight / (rows + 1); box.style.setProperty('--rh', rh + 'px'); while (feed.children.length < rows + 1) add(SAID[i++ % SAID.length], false); };
       function add([where, who, text], move = true, mine = false) {
         const li = document.createElement('li'), a = document.createElement('i'), b = document.createElement('b'), c = document.createElement('span'); a.textContent = where; b.textContent = who; c.textContent = text; li.append(a, b, c); if (mine) li.className = 'is-mine'; feed.append(li);
         while (feed.children.length > rows + 2) feed.firstElementChild.remove();
@@ -84,14 +85,14 @@ window.Live = (() => {
   const LID = 'M-38 10C-26 -18 10 -30 38 -4C24 20 -14 26 -38 10Z', IN = ['RTMP', 'SRT', 'RTSP', 'HLS', 'WebRTC'], OUT = ['Watch portal', 'OBS scenes', 'Recordings'];
   const eye = (id) => `<defs><clipPath id="${id}"><path d="${LID}"/></clipPath></defs><g class="lids"><g clip-path="url(#${id})"><g class="ball"><svg x="-19" y="-19" width="38" height="38">${EyeKit.spiralSVG({ rings: false, dark: INK }).replace(/url\(#[^)]+\)/g, '#ff2a3d')}</svg></g></g><path d="${LID}" fill="none" stroke="#ff2a3d" stroke-width="4" stroke-linejoin="round"/></g>`;
   parts.toolkit = {
-    stage: () => `<div class="stage flow"><svg class="pipes" aria-hidden="true"></svg><div class="ends">${IN.map((t, i) => `<button data-in="${i}" aria-pressed="${i !== 3}">${t}</button>`).join('')}</div><svg class="hub" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="50" fill="${INK}"/>${eye('lid-hub')}</svg><ul class="ends is-out">${OUT.map((t) => `<li>${t}</li>`).join('')}</ul></div>`,
-    ctl: '<p>Click a stream to plug it in or pull it out.</p>',
+    stage: () => `<div class="stage flow"><svg class="pipes" aria-hidden="true"></svg><div class="ends">${IN.map((t, i) => `<button data-in="${i}" aria-pressed="${i !== 3}">${t}</button>`).join('')}</div><svg class="hub" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="49" fill="${INK}"/>${eye('lid-hub')}</svg><ul class="ends is-out">${OUT.map((t) => `<li>${t}</li>`).join('')}</ul></div>`,
+    ctl: `<p>${matchMedia('(hover: none)').matches ? 'Tap' : 'Click'} a stream to plug it in or pull it out.</p>`,
     wire(root) {
       const box = $('.flow', root), svg = $('.pipes', box), hub = $('.hub', box), ins = $$('[data-in]', box), outs = $$('.is-out li', box);
       const fit = () => {
         const r = box.getBoundingClientRect(); if (!r.width) return; const s = r.width / box.clientWidth || 1, at = (e) => { const b = e.getBoundingClientRect(); return { l: (b.left - r.left) / s, r: (b.right - r.left) / s, y: (b.top + b.height / 2 - r.top) / s, h: b.height / s }; };
-        const h = at(hub), R = (h.r - h.l) / 2, cx = (h.l + h.r) / 2, line = (x1, y1, x2, y2) => `M${x1} ${y1}C${x1 + (x2 - x1) * 0.55} ${y1} ${x1 + (x2 - x1) * 0.45} ${y2} ${x2} ${y2}`;
-        const all = [...ins.map((e, i) => { const a = at(e); return line(a.r + 14, a.y, cx - R * 0.8, h.y + (i - 2) * R * 0.2); }), ...outs.map((e, i) => { const a = at(e); return line(cx + R * 0.8, h.y + (i - 1) * R * 0.3, a.l - 14, a.y); })];
+        const gap = narrow() || innerHeight <= 480 ? 7 : 14, h = at(hub), R = (h.r - h.l) / 2, cx = (h.l + h.r) / 2, line = (x1, y1, x2, y2) => `M${x1} ${y1}C${x1 + (x2 - x1) * 0.55} ${y1} ${x1 + (x2 - x1) * 0.45} ${y2} ${x2} ${y2}`;
+        const all = [...ins.map((e, i) => { const a = at(e); return line(a.r + gap, a.y, cx - R * 0.8, h.y + (i - 2) * R * 0.2); }), ...outs.map((e, i) => { const a = at(e); return line(cx + R * 0.8, h.y + (i - 1) * R * 0.3, a.l - gap, a.y); })];
         svg.setAttribute('viewBox', `0 0 ${box.clientWidth} ${box.clientHeight}`); svg.innerHTML = all.map((d, i) => `<g class="pipe" style="--n:${i}"><path pathLength="100" d="${d}"/><path pathLength="100" class="pulse" d="${d}"/></g>`).join(''); state();
       };
       const state = () => { const g = $$('.pipe', svg), any = ins.some((b) => b.getAttribute('aria-pressed') === 'true'); g.forEach((e, i) => e.classList.toggle('is-off', i < ins.length ? ins[i].getAttribute('aria-pressed') !== 'true' : !any)); box.classList.toggle('is-shut', !any); };
@@ -184,9 +185,9 @@ window.Live = (() => {
       };
       const pickKit = (i) => { if (i === at || !set) return; at = i; kit.forEach((b, n) => b.setAttribute('aria-pressed', n === i)); old = still ? null : now_; now_ = set[i + 1]; edge = 1; if (still) draw(last); };
       const fit = () => {
-        W = cv.clientWidth; H = cv.clientHeight; if (!W || !H || !ready) return; k = min(2, devicePixelRatio || 1); const w = round(W * k), h = round(H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        W = cv.clientWidth; H = cv.clientHeight; if (!W || !H || !ready) return; k = min(3, devicePixelRatio || 1); const w = round(W * k), h = round(H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
         // on a wide page the first turn just clears the words beside it and runs off the other three sides
-        const slim = innerWidth <= 860 || innerWidth <= innerHeight; R = slim ? max(W * 0.62, H * 0.8) : W / 1.92; cx = slim ? W / 2 : W - R * 0.86; cy = H / 2; if (!set) build(); if (!pen && !cv.getContext('webgl2')?.isContextLost()) pen = card() || paper(); draw(performance.now());
+        const slim = narrow(); R = slim ? max(W * 0.62, H * 0.8) : W / 1.92; cx = slim ? W / 2 : W - R * 0.86; cy = H / 2; if (!set) build(); if (!pen && !cv.getContext('webgl2')?.isContextLost()) pen = card() || paper(); draw(performance.now());
       };
       function draw(now) {
         if (!W || !now_ || !pen) return; const dt = min(0.05, max(0, (now - last) / 1000)); last = now;

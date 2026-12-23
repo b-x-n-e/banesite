@@ -187,7 +187,7 @@
   vec3 ink(vec3 lit, vec3 eye) { return tone(inkK(lit), eye); }
 
   float sph(vec3 ro, vec3 rd, vec3 c, float r) {
-    vec3 oc = ro - c; float b = dot(oc, rd), h = b * b - dot(oc, oc) + r * r;
+    vec3 oc = ro - c; float b = dot(oc, rd); vec3 q = oc - b * rd; float h = r * r - dot(q, q);
     return h < 0. ? -1. : -b - sqrt(h);
   }
   mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
@@ -202,7 +202,7 @@
     return body * .5 * (.4 + .6 * ez((t - T0) / 3.2)) * mix(1., .2 + .8 * ez((TM - t) / 2.2), tail);
   }
   float groove(vec2 w) {
-    float r = length(w), th = atan(w.y, w.x), d = length(w - vec2(cos(T0), sin(T0)) * SB * T0) - 7.5 / 220.;
+    float r = length(w), th = atan(w.y, w.x + 1e-7), d = length(w - vec2(cos(T0), sin(T0)) * SB * T0) - 7.5 / 220.;
     if (th < 0.) th += TAU;
     float k = clamp(floor((r / SB - th) / TAU + .5), 0., 3.), t = th + TAU * k;
     if (t > TM) t -= TAU;
@@ -231,7 +231,7 @@
     vec2 v = css - uView.xy; float Y;
     float ang = 0.;
     if (un >= 1.) Y = v.y;
-    else { vec2 d = v + vec2(0., uRoll.y); Y = length(d) - uRoll.y; ang = (atan(-d.x, d.y) + PI * .5 - uSpin) / TAU * uOpen.w; }
+    else { vec2 d = v + vec2(1e-5, uRoll.y); Y = dot(v, v + vec2(0., 2. * uRoll.y)) / max(length(d) + uRoll.y, 1e-5); ang = (atan(-d.x, d.y) + PI * .5 - uSpin) / TAU * uOpen.w; }
     float g = Y / p - ang, n = floor(g + .5), t = Y / p * TAU, on = max(un * 4., step(T0 - .4, t));
     float h = mix(blackHalf(clamp(t, T0, 14.), 0.) * mix(1., .2 + .8 * ez((TM - t) / 2.2), 1. - uOpen.x) * R, uRoll.z * .5, ez(un));
     float e = on < .5 ? 1e4 : abs(g - n) * p - h;
@@ -292,7 +292,7 @@
 
     float key = min(uKey, 1.), flash = uFlash * 1.4;
     vec3 lit;
-    bool scan = false, onIris = false; float cov = 1.;
+    bool scan = false, onIris = false; float cov = 1., rim = 0.;
     if (hitC) {
       // Through the cornea onto the iris plane: the refraction gives the iris its parallax.
       vec3 N = normalize(pC - vec3(0, 0, CZ));
@@ -326,15 +326,15 @@
       // dither): by direction, and again near each lid, so it closes before a lid and never
       // runs alongside one as a second stroke. Hard edged over its one anti-aliased pixel.
       float f = 1. - Nw.z;
-      float taper = smoothstep(.62, .93, dot(nd, RIMD)) * smoothstep(0., 22., min(dTop, dBot)) * key;
+      float taper = smoothstep(.62, .93, dot(nd, RIMD)) * smoothstep(0., 22., min(dTop, dBot)) * smoothstep(.02, .2, ZL - pS.z) * key;
       float dfdx = 1.01e-3 / kpx;      // f per backing px across the ring (df/dr = .45 per eye unit)
-      bool rim = taper > .05 && clamp((RIM_W * taper - abs(f - RIM_F)) / dfdx + .5, 0., 1.) > dith();
-      lit = vec3(rim ? 2. : sc * ao, 0., 2.);
+      rim = taper > .05 ? clamp((RIM_W * taper - abs(f - RIM_F)) / dfdx + .5, 0., 1.) : 0.;
+      lit = vec3(sc * ao, 0., 2.);
     }
     float k = inkK(lit);
     if (scan) k = max(k - 1., 0.);
     if (band) k = max(k - 1., 0.);
-    vec3 c = mix(VOID, tone(k, uEyeS), cov);
+    vec3 c = mix(mix(VOID, tone(k, uEyeS), cov), uEyeS, rim);
     // The catchlight: the room's lamp reflected on the cornea, as in a real eye. The cornea
     // bulges forward of the ball's center (its sphere sits CZ out, the iris plane ZI), so as
     // the eye turns its reflection swings with the gaze, about two thirds as far as the iris
@@ -417,7 +417,8 @@
     float th = dith();                                        // every edge is dithered over its one pixel
     float hair = 1000. / uEyeW * uInvZ / past;                       // one CSS px, viewBox units
     // Inside an edge by d viewBox units: printed when its pixel coverage passes the threshold.
-    #define INK(d) (clamp((d) * kpx + .5, 0., 1.) > th)
+    #define COV(d) clamp((d) * kpx + .5, 0., 1.)
+    #define INK(d) (COV(d) > th)
 
     float k = tearAt(vb, kpx, th);                            // the tear lies over everything
     if (k >= 0.) { o = vec4(tone(k, uEyeS), 1.); return; }
@@ -427,7 +428,7 @@
        times the cosine of the slope, from neighboring columns). Inside the opening a Void
        margin runs under each ribbon; the ball shows only between the margins. The wet line
        is one CSS px of Eye-hot in the lower margin. */
-    bool lid = false, inside = false, ball = false, wet = false;
+    bool inside = false, ball = false; float lid = 0., wet = 0.;
     // The caruncle and the wet line dissolve as the lid shuts (the shut upper lid does not
     // reach the inner corner, so it cannot cover them), as the SVG caruncle's opacity did.
     float shutFade = min(1., uMark[0].w * 3.);
@@ -452,22 +453,22 @@
       // (A zero width draws nothing: no hairline where the table jumps to a column no lid crosses.)
       // Every ribbon tapers to a hairline of one CSS px, never thinner, so a phone's small
       // eye keeps its corners instead of dissolving them into the dither.
-      lid = (L.z > 0. && INK(max(L.z, hair) * .5 - abs(dT))) || (L.w > 0. && INK(max(L.w, hair) * .5 - abs(dB)));
+      if (L.z > 0.) lid = COV(max(L.z, hair) * .5 - abs(dT));
+      if (L.w > 0.) lid = max(lid, COV(max(L.w, hair) * .5 - abs(dB)));
       inside = INK(min(dT, dB));
       eT = dT - L.z * .5 - MARGIN * uLidS; eB = dB - L.w * .5 - MARGIN * uLidS;
       ball = inside && INK(min(eT, eB));
       // The wet line: a 1 CSS px run WET_IN units in from the lower ribbon, between its
       // ends dissolving into the dither (the SVG waterline's taper).
       float u = (vb.x - uWet.x) / (uWet.y - uWet.x), wd = (dB - L.w * .5 - WET_IN * uLidS) * kpx;
-      wet = inside && L.w > 0. && u > 0. && u < 1. && wd >= 0. && wd < uPx.y && th < sin(u * 3.14159) * 1.8 * shutFade;
+      if (inside && L.w > 0. && u > 0. && u < 1.) wet = clamp(min(wd, uPx.y - wd) + .5, 0., 1.) * clamp(sin(u * 3.14159) * 1.8 * shutFade, 0., 1.);
     }
-    if (!lid && inBox(vb, uTailBox)) lid = INK(polyIn(vb, 0, 14, hair, uLidS));
+    if (lid < 1. && inBox(vb, uTailBox)) lid = max(lid, COV(polyIn(vb, 0, 14, hair, uLidS)));
     // The caruncle closes the inner corner inside the opening, so the closing lid covers it.
-    if (!lid && inside && th < carFade && inBox(vb, uCarBox)) lid = INK(polyIn(vb, 14, 23, hair, uLidS));
+    if (lid < 1. && inside && carFade > 0. && inBox(vb, uCarBox)) lid = max(lid, COV(polyIn(vb, 14, 23, hair, uLidS)) * carFade);
     vec3 c;
-    if (lid) c = tone(2., uEyeS);
-    else if (wet) c = tone(3., uEyeS);
-    else if (inside && sh.y > 0. && min(eT, eB) > 0.) {
+    if (lid >= 1.) { o = vec4(uEyeS, 1.); return; }
+    if (inside && sh.y > 0. && min(eT, eB) > 0.) {
       bool row = mod(floor(uRes.y - gl_FragCoord.y), uScan.x) < uScan.y, under = eT < OCC;
       vec3 red = mix(tone(row && under ? 0. : row || under ? 1. : 2., uEyeS), uEyeS, uOpen.x);
       c = mix(VOID, red, sh.x);
@@ -475,7 +476,7 @@
     else if (ball) { vec4 e = eyeAt(vs, eT, eB); c = e.a > 0. ? e.rgb : VOID; }
     else if (inside) c = VOID;
     else c = texelFetch(uSkyTex, ivec2(floor(gl_FragCoord.xy / uCell)), 0).rgb;
-    o = vec4(c, 1.);
+    o = vec4(mix(mix(c, tone(3., uEyeS), wet), uEyeS, lid), 1.);
   }`;
 
   /* The Vortex World behind the eye, in its own pass: one texel per dither cell (uCell
@@ -556,8 +557,13 @@
      at dpr 1 fits whole: 3.69 MP). So: dpr 1 -> 1; dpr 1.5 -> 1.5, or .75 on a 1440p screen;
      dpr 2 -> 2, or 1 past 1.85 MP of CSS px; dpr 3 -> 1.5. */
   const CAP = 9e6, KMAX = 2;   // next/: a 4K screen whole. The old 3.7e6 halved a 2765 x 1555 one
+  /* next/: a phone (more than two device px a CSS px) is drawn at its own full sharpness, up to
+     3 a CSS px. Halving it to 1.5 and letting the browser stretch that smeared every edge.
+     `quality` gives a slow phone fewer pixels (site.js watches its frames). */
+  let quality = 1;
   function backing(vw, vh) {
     const dpr = window.devicePixelRatio || 1;
+    if (dpr > 2) return Math.min(dpr, 3) * quality;
     let n = 1;
     while (n < 8 && ((dpr / n) > KMAX + 1e-6 || vw * vh * (dpr / n) ** 2 > CAP)) n++;
     return dpr / n;
@@ -692,6 +698,7 @@
 
   window.Eye3D = {
     ok: false,
+    get quality() { return quality; }, set quality(q) { quality = q; },
     tear: [0, 0],   // the tear as last drawn: [how far it has run (0..1.04), its print (0 = none)]
     TEAR_BOX: [-472, 176, -430, 188 + 109.92 * 1.04 + 12 + 2],   // the tear's bounds when fully run, viewBox
     /* The one mapping from the lid table's viewBox units to CSS px, as last drawn (the dive
@@ -731,7 +738,10 @@
       const w = Math.max(1, Math.round(s.vw * k)), h = Math.max(1, Math.round(s.vh * k));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       // The dither cell (2 CSS px) and the scanlines (one row in three) in whole backing px.
-      const cell = Math.max(1, Math.round(2 * k)), dark = Math.max(1, Math.round(k));
+      /* next/: the print shrinks with a small screen, where the same 2px dots and 3px rows were
+         four times as coarse beside the eye as they are on a monitor. */
+      const fine = Math.min(1, Math.max(0.5, Math.min(s.vw, s.vh * 1.3) / 1000));
+      const cell = Math.max(1, Math.round(2 * k * fine)), dark = Math.max(1, Math.round(k * fine));
       cam = camera(s);
       gl.useProgram(prog); gl.uniform3f(U.uView, ...s.view); gl.uniform4f(U.uOpen, ...(s.open || [0, 0, 1, 1])); gl.uniform4f(U.uRoll, ...(s.roll || [0, 0, 6, 1e5]));
       // The sky first, into its texture (one texel per cell); then the print, which reads it.
