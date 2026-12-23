@@ -23,7 +23,8 @@ body:not(.is-eye) .look { visibility: hidden; }
 .line::before { content: ""; position: absolute; inset: calc(var(--gap) / 2) 0; background: var(--eye); opacity: 0; } .is-flat .line::before { opacity: 1; }
 .line > button { position: absolute; inset: 0; z-index: 2; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; } .line > button:focus-visible { outline-color: var(--void); }
 .name { position: absolute; z-index: 1; left: var(--pad); top: 50%; font-size: var(--big); font-weight: 600; letter-spacing: -.05em; line-height: 1; white-space: nowrap; transform-origin: 0 50%; transform: translateY(-54%); pointer-events: none; transition: transform var(--move), top var(--move); }
-.name > span { display: inline-block; transition: transform .5s cubic-bezier(.2, .9, .2, 1), opacity .2s; transition-delay: calc(var(--i) * 28ms); }
+/* the box is roomier than the letters: Safari clips moving, tightly spaced text to its box */
+.name > span { display: inline-block; padding: .2em .16em; margin: -.2em -.16em; transition: transform .5s cubic-bezier(.2, .9, .2, 1), opacity .2s; transition-delay: calc(var(--i) * 28ms); }
 body:not(.is-named) .name > span { transform: translateY(70%); opacity: 0; transition-delay: 0s; transition-duration: .12s; }
 .kind { position: absolute; z-index: 1; left: 56%; top: 50%; transform: translateY(-50%); font-size: 1.15em; pointer-events: none; transition: opacity .2s; } body:not(.is-named) .kind, .is-in .kind { opacity: 0; }
 .act { position: absolute; z-index: 1; left: 56%; right: calc(var(--pad) * 2 + 74px); top: 50%; height: 1.16em; margin-top: -.6em; font-size: calc(var(--line) * .4); font-weight: 600; letter-spacing: -.04em; line-height: 1.16; white-space: nowrap; overflow: hidden; color: var(--bone); opacity: 0; pointer-events: none; }
@@ -101,7 +102,7 @@ body:not(.is-named) .name > span { transform: translateY(70%); opacity: 0; trans
   /* the real site again, but close enough to read: whole, it was a desktop window two inches wide */
   .pic img { position: absolute; height: auto; width: calc(100% * var(--zoom, 1.7)); max-width: none; left: calc(100% * var(--x, -.35)); top: calc(56.25vw * var(--y, -.2)); }
   .feed li { grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-content: center; gap: 0 .5em; font-size: 16px; } .feed li span { grid-column: 1 / -1; font-size: 17px; line-height: 1.2; } .chat form { grid-template-columns: auto 1fr auto; font-size: 18px; }
-  .ends { font-size: min(5vw, 15cqh); } .ends button { flex: 1; padding: 0 .3em 0 0; } .hub { height: 22vw; left: 45%; } .pipe path { stroke-width: 4; } .turns { gap: 10px; } .reel { gap: 4px; } .reel button { padding: 14px 0 12px; font-size: 12.5px; letter-spacing: -.03em; } .face span { font-size: 1.1em; }
+  .ends { font-size: min(5vw, 15cqh); } .ends button { flex: 1; padding: 0 .3em 0 0; } .hub { height: 22vw; left: 45%; } .pipe path { stroke-width: 4; } .turns { gap: 10px; } .reel { gap: 4px; } .reel button { flex: 1 1 auto; padding: 14px 0 12px; font-size: 12.5px; letter-spacing: -.03em; } .face span { font-size: 1.1em; }
   .wind { position: relative; order: 0; width: auto; height: auto; flex: 1 1 0; min-height: 0; margin: 0 calc(var(--pad) * -1); } #line-about .body { padding-bottom: 14px; gap: 14px; justify-content: flex-start; } .who { width: auto; flex: none; } .who .big { font-size: 20px; } .who p:not(.big) { display: none; } .kit { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; } .kit button { width: auto; display: block; min-height: 42px; padding: 0 .9em; border: 0; border-radius: 99px; box-shadow: inset 0 0 0 2px var(--void); } .kit [aria-pressed=true] { background: var(--void); } .kit span { display: none; }
   .rows li { padding: .42em 0; } .offer h3 { font-size: 1.7em; } .offer .rows { display: none; } .write { align-self: auto; } .note { font-size: clamp(22px, min(8.2vw, 3.7vh), 60px); } .links { margin-top: 1em; }
 }
@@ -109,20 +110,25 @@ body:not(.is-named) .name > span { transform: translateY(70%); opacity: 0; trans
 @media (max-aspect-ratio: 1/1) and (max-height: 720px) { .ctl small { display: none; } .feed li, .feed li span { font-size: 14px; line-height: 1.15; } }
 /* which part of each picture a phone shows */
 #line-banechat { --x: -.5; --y: -.14; } #line-toolkit { --x: -.26; --y: -.1; } #line-banesocials { --x: -.6; --y: -.56; }
-/* a phone: held upright, or on its side */
+/* a phone: held upright, or on its side. The strips are too thin for a thumb, so inside one the seven are tabs along the bottom */
+.tabs { display: none; }
 @media (max-width: 860px) and (min-height: 481px), (max-aspect-ratio: 1/1), (max-height: 480px) {
-  /* inside one, a phone keeps the other six as bare stripes: named, they took a quarter of the screen from the work */
-  .is-in .line:not(.is-open) { pointer-events: none; } .is-in .line:not(.is-open) .name { opacity: 0; } .line .name { transition: transform var(--move), top var(--move), opacity .2s; }
+  .tabs { position: fixed; z-index: 4; inset: auto 0 0; display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--gap); padding: var(--gap) 0 env(safe-area-inset-bottom); background: var(--void); visibility: hidden; transform: translateY(100%); transition: transform .4s cubic-bezier(.5, 0, .1, 1), visibility 0s .4s; }
+  .is-in .tabs { visibility: visible; transform: none; transition: transform .4s cubic-bezier(.2, .9, .2, 1); }
+  .tabs button { grid-column: span 3; min-width: 0; height: 46px; padding: 0; border: 0; background: var(--eye); color: var(--void); font-size: min(15px, 3.9vw); font-weight: 600; letter-spacing: -.03em; white-space: nowrap; cursor: pointer; touch-action: manipulation; } .tabs button:nth-child(n + 5) { grid-column: span 4; }
+  .tabs [aria-current=true] { background: var(--void); color: var(--bone); } .tabs button:active { background: var(--bone); color: var(--void); } .tabs button:focus-visible { outline-color: var(--void); }
+  .body { touch-action: pan-y; }
 }
 /* on its side there is room for one short row: the demo, and the real site beside it */
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .tabs { grid-template-columns: repeat(7, 1fr); } .tabs button, .tabs button:nth-child(n + 5) { grid-column: auto; height: 42px; }
   .front h1 { font-size: 26px; } .back { width: 60px; height: 60px; } .is-in .body { padding-top: 74px; }
   .body.is-live { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 36vw; gap: 0 26px; padding-right: calc(var(--pad) * 2 + 60px); }
   .body.is-live .stage { grid-area: 1 / 1; margin: 0 0 10px; } .body.is-live .ctl { grid-area: 2 / 1; position: static; transform: none; margin-bottom: 14px; } .ctl small { display: none; } .chips { flex-wrap: nowrap; } .chips .btn { padding: 0 .9em; min-height: 42px; }
   .body.is-live .under { grid-area: 1 / 2 / 3 / 3; height: auto; margin: -74px 0 0; padding: 0; flex-direction: column-reverse; justify-content: flex-start; gap: 0; } .under .say { flex: none; flex-direction: row; align-items: center; gap: 12px; padding: 8px 14px 10px; } .under :is(.long, small) { display: none; } .under .short { display: block; font-size: 15px; line-height: 1.2; } .under .do { flex: none; flex-wrap: nowrap; } .under .btn { min-height: 40px; padding: 0 .9em; font-size: 15px; }
   .pic { flex: 1 1 0; min-height: 0; height: auto; width: 100%; position: relative; overflow: hidden; } .pic img { position: absolute; max-width: none; height: auto; width: 170%; left: calc(100% * var(--x, -.35)); top: calc(20.25vw * var(--y, -.2)); }
   .chat { margin-left: calc(var(--pad) * -1); } .feed li, .feed li span { font-size: 14px; line-height: 1.15; } .feed li { grid-template-columns: auto auto 1fr; } .chat form { grid-template-columns: auto 1fr auto; font-size: 17px; }
-  .ends { font-size: min(17px, 15cqh); } .hub { height: min(100%, 11vw); } .pipe path { stroke-width: 4; } .reel button { font-size: 12.5px; padding: 12px 0 4px; } .band { margin-right: 0; } .face span { font-size: 1em; }
+  .ends { font-size: min(17px, 15cqh); } .hub { height: min(100%, 11vw); } .pipe path { stroke-width: 4; } .reel button { flex: 1 1 auto; font-size: 12.5px; padding: 12px 0 4px; } .band { margin-right: 0; } .face span { font-size: 1em; }
   #line-about .body { display: flex; padding-right: var(--pad); padding-bottom: 14px; } .who .big { font-size: 20px; } .kit, .offer .rows { display: none; }
   #line-hire .body { display: flex; align-items: flex-start; gap: 0 26px; } #line-hire .offer { display: block; } .offer h3 { font-size: 1.4em; } .offer p { font-size: 1em; }
   .write { align-self: flex-start; } .note { font-size: 23px; max-width: 30em; } .write .do { margin-top: 12px; } .links { margin-top: 6px; }

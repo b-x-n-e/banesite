@@ -31,7 +31,7 @@
   };
   const places = [
     ...S.works.map((w) => ({ id: w.id, name: w.name, kind: w.kind, live: true, html: work(w) })),
-    { id: 'about', name: 'About', kind: 'Who makes these', live: true, html: `${Live.stage('about')}<div class="who"><p class="big">${esc(P.intro).replace(/\[([^\]]+)\]\((\w+)\)/g, '<a href="#$2">$1</a>')}</p><p>${esc(P.bio)}</p><div class="kit" role="group" aria-label="What I work with">${P.stack.flatMap(([, l]) => l).map(([n, d], i) => `<button data-kit="${i}" aria-pressed="false"><b>${esc(n)}</b><span>${esc(d)}</span></button>`).join('')}</div></div>` },
+    { id: 'about', name: 'About', kind: 'Who makes these', live: true, html: `${Live.stage('about')}<div class="who"><p class="big">${esc(P.intro).replace(/\[([^\]]+)\]\((\w+)\)/g, '<a href="$2" data-go="$2">$1</a>')}</p><p>${esc(P.bio)}</p><div class="kit" role="group" aria-label="What I work with">${P.stack.flatMap(([, l]) => l).map(([n, d], i) => `<button data-kit="${i}" aria-pressed="false"><b>${esc(n)}</b><span>${esc(d)}</span></button>`).join('')}</div></div>` },
     { id: 'hire', name: 'Hire me', kind: 'Overlays, servers and sites', html: S.services.offers.map((o) => `<div class="offer"><h3>${esc(o.name)}</h3><p>${esc(o.pitch)}</p><ul class="rows is-one">${o.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('') },
     { id: 'contact', name: 'Contact', kind: 'Write the first message', html: `<div class="write"><p class="note">${note.text.replace('I stream on [where]. ', '{$&}').split(/\[(\w+)\]([.,]?)/).map((x, i, l) => [() => esc(x), () => pick(x, l[i + 1]), () => ''][i % 3]()).join('').replace('{', '<span data-stream>').replace('}', '</span>')}</p><div class="do"><button class="btn" data-copy>${esc(note.copy)}</button><a class="btn is-line" href="${esc(S.services.cta[1])}">Open Discord</a><output></output></div><div class="links">${S.contact.links.map(([n, , u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join('')}<button data-motion></button></div></div>` },
   ];
@@ -39,11 +39,12 @@
   $('#app').innerHTML = `<button class="look" aria-label="Open the eye and choose where to go"></button>
     <header class="front"><h1>${esc(S.tagline)}</h1><p>${touch ? 'Tap' : 'Click'} the eye</p></header>
     <main class="lines">${places.map((p, i) => `<section class="line" id="line-${p.id}" style="--i:${i}"><button aria-expanded="false" aria-label="${esc(p.name)}, ${esc(p.kind)}"></button><h2 class="name"><span>${esc(p.name)}</span></h2><p class="kind">${esc(p.kind)}</p><p class="act" aria-hidden="true"></p><div class="body${p.live ? ' is-live' : ''}">${p.html}</div></section>`).join('')}</main>
-    <button class="back" aria-label="Back"><svg viewBox="-50 -50 100 100" aria-hidden="true">${Live.eye('lid')}</svg><span></span></button>`;
+    <button class="back" aria-label="Back"><svg viewBox="-50 -50 100 100" aria-hidden="true">${Live.eye('lid')}</svg><span></span></button>
+    <nav class="tabs" aria-label="All seven">${places.map((p) => `<button data-to="${p.id}">${esc(p.name)}</button>`).join('')}</nav>`;
 
   /* ---------- where you are ---------- */
   let gl = false;                                                   // no WebGL: no eye to open, so it starts at the lines
-  const root = document.documentElement, B = document.body.classList, lines = $$('.line'), back = $('.back'), look = $('.look'), cv = $('#eye');
+  const root = document.documentElement, B = document.body.classList, lines = $$('.line'), back = $('.back'), tabs = $('.tabs'), look = $('.look'), cv = $('#eye');
   const mq = matchMedia('(prefers-reduced-motion: reduce)'); let still = (localStorage.getItem('bxne:still') ?? String(mq.matches)) === 'true';
   let resized = true; new ResizeObserver(() => { resized = true; }).observe(look);   // the page's real box: on a phone it can differ from innerHeight while the address bar moves
   let vw = 0, vh = 0, small = false, at = 'eye', lookAt = -1;      // at: 'eye', 'lines', or a place's id
@@ -55,7 +56,8 @@
   const tall = [], pace = [], goal = []; let moving = false;
   function heights(jump) {
     const box = look.getBoundingClientRect(); vw = box.width; vh = box.height; resized = false; small = vw <= vh || (vw <= 860 && vh > 480);   /* (a phone on its side is a short, wide page; site.css asks the same) */
-    const line = vh / N, thin = small ? 14 : vh <= 480 ? 10 : clamp(vh * 0.038, 30, 54), open = vh - thin * (N - 1), i = idx(at);
+    const line = vh / N, bar = tabs.offsetHeight, thin = bar ? 0 : clamp(vh * 0.038, 30, 54), open = vh - bar - thin * (N - 1),   /* bar: a phone has tabs in place of the strips */
+      i = idx(at);
     const wide = (vh * 1.9) / (N + 0.9), rest = (vh - wide) / (N - 1); let y = 0, my = vh - line / 2;
     lines.forEach((l, k) => { const h = i >= 0 ? (k === i ? open : thin) : lookAt >= 0 && !small ? (k === lookAt ? wide : rest) : line; goal[k] = h; if (k === i) my = y + (small ? 46 : max(56, vh * 0.082)); y += h; });
     const s = root.style; s.setProperty('--line', line + 'px'); s.setProperty('--thin', thin + 'px'); s.setProperty('--open', open + 'px');
@@ -79,20 +81,23 @@
     const o = { duration: 380, easing: 'cubic-bezier(.5, 0, .1, 1)', fill: 'both' }; now.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], o); if (old && first !== true) old.animate([{ transform: 'none' }, { transform: 'translateY(-100%)' }], o).onfinish = () => old.remove();
   }
 
+  const home0 = location.pathname.replace(/[^/]*$/, ''), address = (to) => (location.protocol === 'file:' ? undefined : home0 + ({ eye: '', lines: 'all' }[to] ?? to));   // (a page opened from a folder cannot change its address)
   function go(to, how = 'push') {
     if (to === at) return; const was = at; at = to; const i = idx(to); lookAt = -1;
     aim = to === 'eye' ? 0 : 1; if (still || (i >= 0 && T < 1)) T = aim;
     lines.forEach((l, k) => { l.classList.remove('is-at'); l.classList.toggle('is-open', k === i); l.firstElementChild.setAttribute('aria-expanded', k === i); });
-    B.toggle('is-in', i >= 0); B.toggle('is-lines', to === 'lines'); B.toggle('is-eye', to === 'eye');
+    $$('button', tabs).forEach((b, k) => b.setAttribute('aria-current', k === i)); B.toggle('is-in', i >= 0); B.toggle('is-lines', to === 'lines'); B.toggle('is-eye', to === 'eye');
     const say = i >= 0 ? 'All seven' : 'Close the eye'; $('span', back).textContent = say; back.setAttribute('aria-label', say);
-    heights(); Live.show(i >= 0 ? to : null, still); if (how === 'push') history.pushState(null, '', to === 'eye' ? location.pathname : '#' + (to === 'lines' ? 'all' : to));
+    heights(); Live.show(i >= 0 ? to : null, still); if (how === 'push') history.pushState({ at: to }, '', address(to));
     document.title = i >= 0 ? `${places[i].name}, bxne` : 'bxne: tools and overlays for live streams'; lastInput = performance.now();
     /* the keyboard goes where you went */
     if (keys) setTimeout(() => { if (at !== to) return; if (to === 'eye') look.focus(); else if (to === 'lines') lines[max(0, idx(was))].firstElementChild.focus(); else ($('.body :is(a, button, input, select)', lines[i]) || back).focus({ preventScroll: true }); }, to === 'lines' && idx(was) < 0 && !still ? OPEN * 1000 : 360);
   }
   const out = () => { if (idx(at) >= 0) go('lines'); else if (gl) go('eye'); };
-  const fromHash = () => { const h = location.hash.slice(1); return idx(h) >= 0 ? h : h === 'all' || !gl ? 'lines' : 'eye'; };
-  addEventListener('popstate', () => go(fromHash(), 'none'));
+  /* every place has its own address, /toolkit, and its own small page behind it (tools/pages.py). The old #toolkit links still open. */
+  const fromURL = () => { const h = location.hash.slice(1) || location.pathname.split('/').pop().replace(/\.html$/, ''); return idx(h) >= 0 ? h : h === 'all' || !gl ? 'lines' : 'eye'; };
+  const tidy = (to) => { if (location.hash) history.replaceState({ at: to }, '', address(to)); };
+  addEventListener('popstate', (e) => { const to = e.state?.at || fromURL(); tidy(to); go(to, 'none'); });
 
   let keys = false; addEventListener('keydown', (e) => {
     keys = true; const typing = e.target.matches('input, select'), i = idx(at);
@@ -102,6 +107,12 @@
   });
   addEventListener('pointerdown', () => { keys = false; }, true);
   look.onclick = () => go('lines'); back.onclick = out;
+  $('.lines').addEventListener('click', (e) => { const a = e.target.closest('[data-go]'); if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); go(a.dataset.go); } });
+  tabs.onclick = (e) => { const id = e.target.dataset.to; if (id) go(id); };
+  /* a swipe sideways is the next tab or the last one (not on the name, which you drag, nor from the screen's edge, which is the browser's) */
+  let from = null; const area = $('.lines');
+  area.addEventListener('touchstart', (e) => { const t = e.touches[0]; from = tabs.offsetHeight && idx(at) >= 0 && e.touches.length === 1 && !e.target.closest('.flare, input, select') && t.clientX > 24 && t.clientX < vw - 24 ? [t.clientX, t.clientY] : null; }, { passive: true });
+  area.addEventListener('touchend', (e) => { if (!from) return; const t = e.changedTouches[0], dx = t.clientX - from[0], dy = t.clientY - from[1], to = idx(at) + (dx < 0 ? 1 : -1); from = null; if (abs(dx) > 56 && abs(dx) > 2 * abs(dy) && places[to]) go(places[to].id); }, { passive: true });
   lines.forEach((l, i) => { const b = l.firstElementChild; b.onclick = () => { if (T >= 1) go(places[i].id); }; b.onpointermove = (e) => { if (e.pointerType !== 'touch' && T >= 1) see(i); }; b.onfocus = () => see(i); });
   $('.lines').onpointerleave = () => see(-1);
 
@@ -173,7 +184,7 @@
 
   const im = new Image(); im.src = 'img/eye/iris.webp';
   Promise.all([im.decode(), document.fonts.load('600 100px Familjen')]).then(() => {
-    gl = Eye3D.init(cv, im); B.add('is-eye'); heights(); const to = fromHash();
+    gl = Eye3D.init(cv, im); B.add('is-eye'); heights(); const to = fromURL(); tidy(to);
     if (!gl) { still = true; sayM(); B.add('no-eye'); } if (to !== 'eye') { T = 1; go(to, 'none'); }
     window.__bxne = { get T() { return T; }, set T(v) { T = aim = v; }, get at() { return at; }, get pupil() { return pupil; }, get lid() { return [+lid.toFixed(2), blink >= 0]; }, go };
     requestAnimationFrame(frame);
