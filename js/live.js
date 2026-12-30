@@ -173,7 +173,8 @@ window.Live = (() => {
       let at = -1, since = -9e9, ring = 0, W = 0, H = 0, k = 1, u = 0, X = 0, Y = 0, S = 0, paper = null, px = -9e9, py = 0, ex = 0, ey = 0, winkAt = 0, dirty = true, turn = 0.4, last = 0;
       const code = (i) => (codes[i] ||= GIVE[i].scan || GIVE[i].link ? window.QR(GIVE[i].scan || GIVE[i].link) : banknote(GIVE[i].value));
       const says = (w) => (w.link ? `Scan to open ${w.name}` : w.scan ? `Scan to send ${w.name}` : `Find ${w.value} in ${w.name}`);
-      const show = (i, now = performance.now()) => { if (i === at) return; was.set(val); at = i; since = now; ring = now; ways.forEach((b, n) => b.classList.toggle('is-now', n === i)); if (still) since = -9e9; card(); };
+      const light = (i) => ways.forEach((b, n) => b.classList.toggle('is-now', n === i));   // no way is lit until you point at one
+      const show = (i, now = performance.now()) => { if (i === at) return; was.set(val); at = i; since = now; ring = now; if (still) since = -9e9; card(); };
       const fit = () => {
         W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; k = min(3, devicePixelRatio || 1); cv.width = round(W * k); cv.height = round(H * k);
         const slim = narrow(), pad = parseFloat(getComputedStyle(root).paddingLeft), room = slim ? min((H - 40) / 1.1, W * 0.66) : min((H - 2.6 * pad) / 1.1, W * 0.37);
@@ -212,10 +213,10 @@ window.Live = (() => {
         const a = document.createElement('textarea'), back = document.activeElement; a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* neither */ } a.remove(); back?.focus({ preventScroll: true }); return ok;
       };
       ways.forEach((b, i) => {
-        b.onpointerenter = (e) => { if (e.pointerType !== 'touch') show(i); }; b.onfocus = () => show(i); if (GIVE[i].link) return; let t = 0; const word = $('i', b), rest = word.textContent;
-        b.onclick = async () => { show(i); const ok = await copy(GIVE[i].value); word.textContent = ok ? 'Copied' : 'Failed'; said.textContent = ok ? `${GIVE[i].name} copied` : `Could not copy. ${GIVE[i].value}`; b.classList.toggle('is-done', ok); winkAt = ring = performance.now(); clearTimeout(t); t = setTimeout(() => { word.textContent = rest; b.classList.remove('is-done'); }, 1800); };
+        const pick = () => { light(i); show(i); }; b.onpointerenter = (e) => { if (e.pointerType !== 'touch') pick(); }; b.onfocus = pick; if (GIVE[i].link) return; let t = 0; const word = $('i', b), rest = word.textContent;
+        b.onclick = async () => { pick(); const ok = await copy(GIVE[i].value); word.textContent = ok ? 'Copied' : 'Failed'; said.textContent = ok ? `${GIVE[i].name} copied` : `Could not copy. ${GIVE[i].value}`; b.classList.toggle('is-done', ok); winkAt = ring = performance.now(); clearTimeout(t); t = setTimeout(() => { word.textContent = rest; b.classList.remove('is-done'); }, 1800); };
       });
-      new ResizeObserver(fit).observe(box); this.start = () => { val.fill(0); at = -1; winkAt = performance.now() + 1800; svg.classList.remove('is-shut'); fit(); show(0, performance.now() + (still ? 0 : 260)); };
+      new ResizeObserver(fit).observe(box); this.start = () => { val.fill(0); at = -1; winkAt = performance.now() + 1800; svg.classList.remove('is-shut'); light(-1); fit(); show(0, performance.now() + (still ? 0 : 260)); };
     },
   };
 
