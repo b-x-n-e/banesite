@@ -5,7 +5,8 @@
      banechat     a chat whose rows are the page's own lines
      toolkit      streams running into the eye and out to where they are needed
      banesocials  one line that keeps changing which place it names
-     about        the panel is the iris: what bxne says about the work, wound around the pupil
+     about        the hand that makes them, with the site's eye open in its palm
+     donate       a card with a code to scan, whose cells turn over for each way to give
    Live.html(id) is the markup, Live.wire(root) starts it up, Live.show(id | null) runs one. */
 window.Live = (() => {
   const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
@@ -20,6 +21,7 @@ window.Live = (() => {
 
   /* ---------- nameflare ---------- */
   parts.nameflare = {
+    hand: true,   // it answers the pointer, so it runs even when the page holds still
     stage: '<div class="stage flare"><canvas aria-hidden="true"></canvas><input maxlength="12" value="yourname" aria-label="Your name: type it to wear it" autocomplete="off" autocapitalize="off" spellcheck="false"></div>',
     ctl: chips('Kind of Flare', 'flare', ['Gradient', 'Image', 'Glow', '3D'], 1),
     wire(root) {
@@ -36,7 +38,7 @@ window.Live = (() => {
       };
       function draw(now) {
         if (!W) return; const t = still ? 0 : now / 1000, idle = now - held > 2600;
-        if (idle) { tx = 0.5 + 0.32 * sin(t * 0.7); ty = 0.5 + 0.3 * cos(t * 0.9); } px += (tx - px) * 0.09; py += (ty - py) * 0.09; if (still) { px = 0.5; py = 0.5; }
+        if (idle && !still) { tx = 0.5 + 0.32 * sin(t * 0.7); ty = 0.5 + 0.3 * cos(t * 0.9); } px += (tx - px) * 0.09; py += (ty - py) * 0.09; if (idle && still) { tx = 0.5; ty = 0.5; }
         g.setTransform(k, 0, 0, k, M * k, M * k); g.clearRect(-M, -M, W + 2 * M, H + 2 * M); face(g); g.fillStyle = BONE;
         if (kind === 0) { const s = W * 0.9, o = ((t * 0.16) % 1) * s, f = g.createLinearGradient(o - s, 0, o + 2 * s, H * 0.4); for (let i = 0; i <= 6; i++) f.addColorStop(i / 6, i % 2 ? BONE : INK); g.fillStyle = f; g.fillText(name, 0, base); }
         if (kind === 1) { g.fillText(name, 0, base); g.save(); g.globalCompositeOperation = 'source-atop'; g.translate(px * W, py * H); g.rotate(-t * 1.5); g.lineWidth = size * 0.07; g.strokeStyle = INK; g.stroke(coil); g.restore(); }
@@ -130,92 +132,94 @@ window.Live = (() => {
   };
 
   /* ---------- about ---------- */
-  /* The words sit on a log spiral, so each turn in is the same turn, smaller. A glyph takes a
-     fixed angle whatever its size, which makes moving the text along the spiral the same as
-     zooming it: it pours out of the pupil forever and always reads in order. */
+  /* The hand that makes them, with the eye open in its palm (js/hand.js). A line of the kit under
+     the pointer bends one finger, the last of the six all of them; a click makes it a fist. */
   const P = window.SITE.profile, KIT = P.stack.flatMap(([, l]) => l);
   parts.about = {
-    stage: '<canvas class="wind" aria-hidden="true"></canvas>',
+    hand: true, stage: '<canvas class="palm" aria-hidden="true"></canvas>',
     wire(root) {
-      const cv = $('.wind', root), g = document.createElement('canvas').getContext('2d'), kit = $$('[data-kit]', root), B = Math.log(1.25) / (2 * PI), SIZE = 0.205, PITCH = -Math.atan(B);
-      let W = 0, H = 0, k = 1, R = 1, cx = 0, cy = 0, now_ = null, old = null, edge = 0, at = -1, run = 0, last = 0, mx = 0, my = 0, near = false, lean = [0, 0], open = 0.15, set = null, pen = null, ready = false;
-      /* [text, is it picked out in bone]: glyphs, and the angle at which each one starts */
-      const wind = (bits) => { const c = [], a = []; let t = 0; g.font = '600 100px Familjen'; for (const [s, hot] of bits) for (const x of s) { const w = (g.measureText(x).width / 100 - 0.03) * SIZE; c.push([x, hot]); a.push(t + w / 2); t += w; } return { c, a, t, off: 0 }; };
-      const say = (i) => (i < 0 ? [...P.intro.split(/\[([^\]]+)\]\(\w+\)/).map((s, n) => [s, n % 2 === 1]), [' ' + P.bio + ' ', false]] : [[KIT[i][0], true], ['. ' + KIT[i][1] + ' ', false]]);
-      const build = () => { set = [-1, ...KIT.keys()].map((i) => wind(say(i))); now_ = set[at + 1]; old = null; };
-      /* The letters are printed once onto one sheet, and the graphics card lays the whole spiral out
-         of them in a single draw (redrawing hundreds of outlines took 14ms a frame). Without WebGL
-         they are set as plain text. */
-      const abc = [...new Set(P.intro + P.bio + '. ' + KIT.flat().join(''))], cell = new Map(abc.map((x, i) => [x, i])), CELL = 256, PX = 180, SIDE = 8, GLINT = abc.length, FLOATS = 7;
-      const print = () => {
-        const c = document.createElement('canvas'); c.width = CELL * SIDE; c.height = CELL * SIDE; const p = c.getContext('2d'); p.font = `600 ${PX}px Familjen`; p.textAlign = 'center'; p.fillStyle = '#fff'; abc.forEach((x, i) => p.fillText(x, ((i % SIDE) + 0.5) * CELL, Math.floor(i / SIDE) * CELL + PX));
-        p.translate(((GLINT % SIDE) + 0.5) * CELL, (Math.floor(GLINT / SIDE) + 0.5) * CELL); glint(p, 118); return c;
-      };
-      const glint = (p, e) => { p.beginPath(); p.moveTo(-e, 0); p.quadraticCurveTo(0, -e * 1.05, e, 0); p.quadraticCurveTo(0, -e * 0.1, -e, 0); p.fill(); };
-      const card = () => {
-        const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: true }); if (!gl || abc.length >= SIDE * SIDE) return null;
-        const part = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; }, pr = gl.createProgram();
-        gl.attachShader(pr, part(gl.VERTEX_SHADER, `#version 300 es
-          layout(location=0) in vec2 p; layout(location=1) in vec3 t; layout(location=2) in vec2 c; uniform vec2 box; out vec3 uv; out vec2 ink;
-          void main() { uv = t; ink = c; gl_Position = vec4(p / box * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }`));
-        gl.attachShader(pr, part(gl.FRAGMENT_SHADER, `#version 300 es
-          precision highp float; in vec3 uv; in vec2 ink; uniform sampler2D sheet; out vec4 o;
-          void main() { vec3 col = ink.x < .5 ? vec3(5., 4., 5.) / 255. : ink.x < 1.5 ? vec3(236., 230., 218.) / 255. : vec3(255., 42., 61.) / 255.;
-            float r = length(uv.xy), a = uv.z > .5 ? clamp((1. - r) / fwidth(r) + .5, 0., 1.) : texture(sheet, uv.xy, -.6).a; a *= ink.y; o = vec4(col * a, a); }`));
-        gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
-        const load = () => { gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, print()); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }; load();
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); [[0, 2, 0], [1, 3, 8], [2, 2, 20]].forEach(([at, n, off]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, gl.FLOAT, false, FLOATS * 4, off); }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        let v = new Float32Array(FLOATS * 6 * 1200), n = 0; const box = gl.getUniformLocation(pr, 'box'), CORNERS = [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]];
-        /* one square: its center, the vectors along its width and down its height, what is on it, its ink */
-        const quad = (x, y, ax, ay, bx, by, id, ink, alpha) => {
-          if ((n + 6) * FLOATS > v.length) { const w = new Float32Array(v.length * 2); w.set(v); v = w; }
-          for (const [i, j] of CORNERS) { const o = n++ * FLOATS, p = i - 0.5, q = j - 0.5; v[o] = x + ax * p + bx * q; v[o + 1] = y + ay * p + by * q; if (id < 0) { v[o + 2] = p * 2; v[o + 3] = q * 2; v[o + 4] = 1; } else { v[o + 2] = ((id % SIDE) + i) / SIDE; v[o + 3] = (Math.floor(id / SIDE) + j) / SIDE; v[o + 4] = 0; } v[o + 5] = ink; v[o + 6] = alpha; }
-        };
-        return {
-          clear() { n = 0; gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform2f(box, W, H); },
-          letter(ch, x, y, t, size, hot, alpha) { const w = (size * CELL) / PX, c = cos(t), d = sin(t), up = (PX - CELL / 2) / CELL * w; quad(x + d * up, y - c * up, c * w, d * w, -d * w, c * w, cell.get(ch), hot ? 1 : 0, alpha); },
-          pupil(x, y, r) { quad(x, y, r * 2.14, 0, 0, r * 2.14, -1, 2, 1); quad(x, y, r * 2, 0, 0, r * 2, -1, 0, 1); const e = ((R * 0.042) / 118) * CELL, c = cos(-0.75) * e, d = sin(-0.75) * e; quad(x - R * 0.062, y - R * 0.07, c, d, -d, c, GLINT, 1, 1); },
-          show() { gl.bufferData(gl.ARRAY_BUFFER, v.subarray(0, n * FLOATS), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, n); },
-        };
-      };
-      const paper = () => {
-        const c = cv.getContext('2d'); if (!c) return null; const dot = (x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 2 * PI); c.fill(); };
-        return { clear() { c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.font = '600 100px Familjen'; }, letter(ch, x, y, t, size, hot, alpha) { const a = (cos(t) * size * k) / 100, b = (sin(t) * size * k) / 100; c.setTransform(a, b, -b, a, x * k, y * k); c.globalAlpha = alpha; c.fillStyle = hot ? BONE : INK; c.fillText(ch, 0, 0); },
-          pupil(x, y, r) { c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; dot(x, y, r * 1.07, '#ff2a3d'); dot(x, y, r, INK); c.translate(x - R * 0.062, y - R * 0.07); c.rotate(-0.75); c.fillStyle = BONE; glint(c, R * 0.042); }, show() {} };
-      };
-      const pickKit = (i) => { if (i === at || !set) return; at = i; kit.forEach((b, n) => b.setAttribute('aria-pressed', n === i)); old = still ? null : now_; now_ = set[i + 1]; edge = 1; if (still) draw(last); };
-      const fit = () => {
-        W = cv.clientWidth; H = cv.clientHeight; if (!W || !H || !ready) return; k = min(3, devicePixelRatio || 1); const w = round(W * k), h = round(H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-        // on a wide page the first turn just clears the words beside it and runs off the other three sides
-        const slim = narrow(); R = slim ? max(W * 0.62, H * 0.8) : W / 1.92; cx = slim ? W / 2 : W - R * 0.86; cy = H / 2; if (!set) build(); if (!pen && !cv.getContext('webgl2')?.isContextLost()) pen = card() || paper(); draw(performance.now());
-      };
-      function draw(now) {
-        if (!W || !now_ || !pen) return; const dt = min(0.05, max(0, (now - last) / 1000)); last = now;
-        const dx = mx - cx, dy = my - cy, d = hypot(dx, dy) || 1, pull = near && !still ? d / (d + R * 0.7) : 0, q = 1 - Math.exp(-dt * 5);
-        lean[0] += ((dx / d) * pull * R * 0.13 - lean[0]) * q; lean[1] += ((dy / d) * pull * R * 0.13 - lean[1]) * q; const want = near && !still ? 0.15 + 0.1 * max(0, 1 - d / (R * 0.9)) : 0.15; open += (want - open) * (1 - Math.exp(-dt * 8));
-        run *= Math.exp(-dt * 2.2); const go = still ? 0 : (0.085 + run) * dt; edge = max(0, edge - dt / 0.75); if (!edge) old = null;
-        const end = Math.log(1 / (open * 0.86)) / B, cut = end * (1 - Math.pow(1 - edge, 2)) ;
-        pen.clear();
-        for (const s of old ? [old, now_] : [now_]) {
-          s.off -= go; if (s.off <= -s.t) s.off += s.t; const lo = s === now_ && old ? cut : 0, hi = s === old ? cut : end, n = s.c.length;
-          for (let turn = Math.floor((lo - s.off) / s.t); s.off + turn * s.t < hi; turn++) for (let i = 0; i < n; i++) {
-            const a = s.a[i] + s.off + turn * s.t; if (a < lo) continue; if (a >= hi) break; const [ch, hot] = s.c[i]; if (ch === ' ') continue;
-            const r = R * Math.exp(-B * a), f = 1 - r / R, x = cx + r * cos(a) + lean[0] * f, y = cy + r * sin(a) + lean[1] * f; if (x < -r * SIZE || y < -r * SIZE || x > W + r * SIZE || y > H + r * SIZE) continue;
-            pen.letter(ch, x, y, a + PI / 2 + PITCH, r * SIZE, hot, min(1, a / 0.35));
-          }
-        }
-        pen.pupil(cx + lean[0] * (1 - open), cy + lean[1] * (1 - open), R * open); pen.show();
-      }
-      root.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; near = e.pointerType !== 'touch'; }); root.addEventListener('pointerleave', () => { near = false; });
+      const palm = () => $('.palm', root), kit = $$('[data-kit]', root), s = { x: 0, y: 0, near: false, still: false }; let hand = null, last = 0, at = -1;
+      const pickKit = (i) => { if (i === at) return; at = i; kit.forEach((b, n) => b.setAttribute('aria-pressed', n === i)); if (!still) hand?.tap(i < 0 ? -1 : [1, 2, 3, 4, 0, 5][i]); };
+      const see = (e) => { const r = palm().getBoundingClientRect(); s.x = e.clientX - r.left; s.y = e.clientY - r.top; s.near = true; };
+      root.addEventListener('pointermove', see); root.addEventListener('pointerdown', see); const off = () => { s.near = false; }; root.addEventListener('pointerleave', off); root.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') setTimeout(off, 900); });
       kit.forEach((b, i) => { b.onpointerenter = (e) => { if (e.pointerType !== 'touch') pickKit(i); }; b.onfocus = b.onclick = () => pickKit(i); }); $('.kit', root).onpointerleave = (e) => { if (e.pointerType !== 'touch') pickKit(-1); };
-      cv.onclick = () => { run = 2.2; pickKit(at + 1 < KIT.length ? at + 1 : -1); };
-      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); pen = null; }); cv.addEventListener('webglcontextrestored', fit);
-      document.fonts.load('600 100px Familjen').then(() => { ready = true; fit(); });   // the letters are printed once, so never in a stand-in face
-      new ResizeObserver(fit).observe(cv); this.tick = draw; this.start = () => { last = performance.now(); fit(); }; root.eyeNow = () => ({ at, R, cx, cy, open, W, H });
+      root.addEventListener('click', (e) => { if (e.target === palm() && !still) hand?.clench(performance.now()); });
+      const fit = () => { if (hand && palm().clientWidth) hand.fit(narrow()); }; new ResizeObserver(fit).observe(root);
+      this.tick = (now) => { s.still = still; hand?.draw(now, min(0.033, max(0, (now - last) / 1000)), s); last = now; };
+      this.start = () => { last = performance.now(); if (!hand) hand = window.Hand.mount(palm()); const h = hand; h.ready.then(() => { fit(); h.open(performance.now() + (still ? 0 : 250), still); }, () => { hand = null; }); };
     },
   };
 
-  function loop(now) { raf = 0; if (!on || still) return; parts[on].tick?.(now); raf = requestAnimationFrame(loop); }
+  /* ---------- donate ---------- */
+  /* A printed card, 41 cells square. It holds the QR code (js/qr.js) of the way to give you last
+     pointed at, and stays on it, so it never changes while someone is scanning. The site's eye
+     sits in the middle; the code corrects itself around it. */
+  const GIVE = window.SITE.donate.ways, C = 41, MID = 20, HOLE = 5.6;
+  /* the banknote, for a way with no code: its value in small capitals of cells, top and bottom */
+  const TYPE = { $: '..#..|.####|#.#..|.###.|..#.#|####.|..#..', i: '#|.|#|#|#|#|#', s: '....|....|.###|#...|.##.|...#|###.', r: '...|...|#.#|##.|#..|#..|#..', a: '....|....|.##.|...#|.###|#..#|.###', e: '....|....|.##.|#..#|####|#...|.###', l: '#|#|#|#|#|#|#' };
+  const banknote = (text) => {
+    const m = new Array(C * C).fill(0), set = (y, x) => { m[y * C + x] = 1; }, glyphs = [...text].map((c) => TYPE[c]?.split('|')).filter(Boolean), long = glyphs.reduce((n, g) => n + g[0].length + 1, -1);
+    const print = (gs, y0, x0) => gs.forEach((g) => { g.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') set(y0 + y, x0 + x); })); x0 += g[0].length + 1; });
+    for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const edge = min(x, y, C - 1 - x, C - 1 - y), r = hypot(x - MID, y - MID); if (edge === 0 || edge === 2 || (r > 7.5 && r < 8.5) || (edge > 3 && r < 11 && r > 9.4 && (x + y) % 2 === 0)) set(y, x); }
+    for (const y of [5, 29]) { for (let k = -1; k <= 7; k++) for (let x = 3; x < C - 3; x++) m[(y + k) * C + x] = 0; print(glyphs, y, (C - long) >> 1); }
+    for (const x of [4, 32]) print([TYPE.$.split('|')], 17, x); return m;
+  };
+  parts.donate = {
+    hand: true, stage: () => `<div class="slab" aria-hidden="true"><canvas></canvas><svg viewBox="-50 -50 100 100"><circle r="50" fill="${INK}"/>${eye('lid-slab')}</svg></div>`,
+    wire(root) {
+      const box = $('.slab', root), cv = $('canvas', box), svg = $('svg', box), ball = $('.ball', svg), g = cv.getContext('2d'), ways = $$('[data-way]', root), said = $('output', root), codes = [];
+      const val = new Float32Array(C * C), was = new Float32Array(C * C), late = new Float32Array(C * C), RIM = hypot(MID, MID), out = new Uint8Array(C * C), fixed = new Uint8Array(C * C);
+      for (let i = 0; i < C * C; i++) { const y = Math.floor(i / C) - MID, x = (i % C) - MID, r = hypot(x, y); out[i] = r < HOLE; late[i] = (r / RIM) * 0.42 + ((Math.atan2(y, x) + PI) / (2 * PI)) * 0.2; fixed[i] = (x < -11 && y < -11) || (x > 11 && y < -11) || (x < -11 && y > 11); }   // cells turn over along a spiral, from the eye outward
+      let at = -1, since = -9e9, ring = 0, W = 0, H = 0, k = 1, u = 0, X = 0, Y = 0, S = 0, paper = null, px = -9e9, py = 0, ex = 0, ey = 0, winkAt = 0, dirty = true, turn = 0.4, last = 0;
+      const code = (i) => (codes[i] ||= GIVE[i].scan || GIVE[i].link ? window.QR(GIVE[i].scan || GIVE[i].link) : banknote(GIVE[i].value));
+      const says = (w) => (w.link ? `Scan to open ${w.name}` : w.scan ? `Scan to send ${w.name}` : `Find ${w.value} in ${w.name}`);
+      const show = (i, now = performance.now()) => { if (i === at) return; was.set(val); at = i; since = now; ring = now; ways.forEach((b, n) => b.classList.toggle('is-now', n === i)); if (still) since = -9e9; card(); };
+      const fit = () => {
+        W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; k = min(3, devicePixelRatio || 1); cv.width = round(W * k); cv.height = round(H * k);
+        const slim = narrow(), pad = parseFloat(getComputedStyle(root).paddingLeft), room = slim ? min((H - 40) / 1.1, W * 0.66) : min((H - 2.6 * pad) / 1.1, W * 0.37);
+        u = max(1, Math.floor((room * k) / (C + 8))); S = u * (C + 8); X = round(slim ? (W * k - S) / 2 : (W - 2 * pad - 92) * k - S); Y = round(slim ? (H * k - S * 1.1) / 2 - 3 * k : (H * k - S * 1.1) / 2);
+        const d = (u * HOLE * 2 * 0.94) / k; svg.style.cssText = `left:${(X + u * (4 + C / 2)) / k - d / 2}px;top:${(Y + u * (4 + C / 2)) / k - d / 2}px;width:${d}px;height:${d}px`; card();
+      };
+      /* what does not move: the page's lines, the card's shadow cut in them, the card and its caption */
+      function card() {
+        dirty = true; if (!u) return; paper ||= document.createElement('canvas'); paper.width = cv.width; paper.height = cv.height; const p = paper.getContext('2d'), pitch = max(4, round(6 * k)), slim = narrow(), h = round(S * 1.1), off = round(u * 3.2);
+        p.fillStyle = INK; const x0 = slim ? 0 : W * k * 0.4; for (let y = round(pitch / 2); y < paper.height; y += pitch) p.fillRect(x0, y, paper.width, max(1, round(k)));
+        if (!slim) { p.globalCompositeOperation = 'destination-out'; const f = p.createLinearGradient(x0, 0, x0 + W * k * 0.2, 0); f.addColorStop(0, '#000'); f.addColorStop(1, 'rgb(0 0 0 / 0)'); p.fillStyle = f; p.fillRect(x0, 0, W * k * 0.2, paper.height); p.globalCompositeOperation = 'source-over'; p.fillStyle = INK; }
+        p.save(); p.beginPath(); p.rect(X + off, Y + off, S, h); p.clip(); for (let y = round(pitch / 2); y < paper.height; y += pitch) p.fillRect(X, y - round(pitch * 0.3), S + off, round(pitch * 0.74)); p.restore();
+        const e = max(2, round(2 * k)); p.fillRect(X - e, Y - e, S + 2 * e, h + 2 * e); p.fillStyle = BONE; p.fillRect(X, Y, S, h);
+        if (at < 0) return; const t = says(GIVE[at]); let z = S * 0.062; p.fillStyle = INK; p.font = `600 ${z}px Familjen`; if ('letterSpacing' in p) p.letterSpacing = -0.03 * z + 'px'; p.textBaseline = 'alphabetic'; p.fillText(t, X + 4 * u, Y + S + S * 0.032, S - 8 * u);
+      }
+      const ease = (x) => { x = min(1, max(0, x)); return x * x * (3 - 2 * x); };
+      this.tick = (now) => {
+        if (!u || at < 0) return; const dt = min(0.05, max(0, (now - last) / 1000)); last = now; const age = (now - since) / 1000, to = code(at), turning = age < 1.1, r = box.getBoundingClientRect();
+        if (!still && now - ring > 6500) ring = now; const wave = still ? 99 : ((now - ring) / 1000) * 22, mx = ((px - r.left) * k - X) / u - 4.5, my = ((py - r.top) * k - Y) / u - 4.5, over = !still && mx > -5 && my > -5 && mx < C + 4 && my < C + 9;
+        if (turning || dirty || wave < 36 || over || this.over) {
+          g.clearRect(0, 0, cv.width, cv.height); g.drawImage(paper, 0, 0); g.fillStyle = INK;
+          for (let i = 0; i < C * C; i++) {
+            if (turning || dirty) val[i] = was[i] + (to[i] - was[i]) * (still ? 1 : ease((age - late[i]) / 0.3)); let v = val[i]; if (v < 0.02 || out[i]) continue; const y = Math.floor(i / C), x = i % C;
+            /* a ring runs out from the eye now and then, and cells shrink from your pointer; never so far that a phone cannot read them, and never the three corners */
+            if (!fixed[i]) { if (wave < 36) { const d = hypot(x - MID, y - MID) - wave; v *= 1 - 0.3 * Math.exp(-d * d * 0.16); } if (over) { const d = hypot(x - mx, y - my); v *= 1 - 0.34 * Math.exp(-d * d * 0.05); } }
+            if (v > 0.995) g.fillRect(X + (x + 4) * u, Y + (y + 4) * u, u, u); else { const s = u * v; g.fillRect(X + (x + 4.5) * u - s / 2, Y + (y + 4.5) * u - s / 2, s, s); }
+          }
+          dirty = false; this.over = over;
+        }
+        const c = svg.getBoundingClientRect(), dx = px - c.left - c.width / 2, dy = py - c.top - c.height / 2, m = hypot(dx, dy) || 1, f = px < -1e8 ? 0 : m / (m + 160), q = 1 - Math.exp(-dt * 10); ex += ((dx / m) * f * 13 - ex) * q; ey += ((dy / m) * f * 7 - ey) * q; if (!still) turn += dt * (turning ? 420 : 40); ball.setAttribute('transform', `translate(${ex.toFixed(2)} ${ey.toFixed(2)}) rotate(${(turn % 360).toFixed(1)})`);
+        if (now > winkAt) { const shut = svg.classList.toggle('is-shut'); winkAt = now + (shut ? 130 : 2600 + Math.random() * 4600); }
+      };
+      root.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; }); root.addEventListener('pointerleave', () => { px = -9e9; }); root.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') setTimeout(() => { px = -9e9; }, 900); });
+      const copy = async (t) => {
+        try { await navigator.clipboard.writeText(t); return true; } catch { /* no permission, or a page opened from a folder: the old way */ }
+        const a = document.createElement('textarea'), back = document.activeElement; a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* neither */ } a.remove(); back?.focus({ preventScroll: true }); return ok;
+      };
+      ways.forEach((b, i) => {
+        b.onpointerenter = (e) => { if (e.pointerType !== 'touch') show(i); }; b.onfocus = () => show(i); if (GIVE[i].link) return; let t = 0; const word = $('i', b), rest = word.textContent;
+        b.onclick = async () => { show(i); const ok = await copy(GIVE[i].value); word.textContent = ok ? 'Copied' : 'Failed'; said.textContent = ok ? `${GIVE[i].name} copied` : `Could not copy. ${GIVE[i].value}`; b.classList.toggle('is-done', ok); winkAt = ring = performance.now(); clearTimeout(t); t = setTimeout(() => { word.textContent = rest; b.classList.remove('is-done'); }, 1800); };
+      });
+      new ResizeObserver(fit).observe(box); this.start = () => { val.fill(0); at = -1; winkAt = performance.now() + 1800; svg.classList.remove('is-shut'); fit(); show(0, performance.now() + (still ? 0 : 260)); };
+    },
+  };
+
+  function loop(now) { raf = 0; if (!on || (still && !parts[on].hand)) return; parts[on].tick?.(now); raf = requestAnimationFrame(loop); }
   return {
     eye, has: (id) => !!parts[id],
     stage: (id) => { const s = parts[id].stage; return typeof s === 'function' ? s() : s; }, ctl: (id) => parts[id].ctl,

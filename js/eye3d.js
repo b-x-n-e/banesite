@@ -695,9 +695,24 @@
   }
   let cam = camera({ dive: 0, yaw: 0, pitch: 0, pupil: 0 }), camSpin = 0, last = { cx: 0, cy: 0, eyeW: 1 };
   let iris = null;   // the iris image (null: the placeholder until setIris())
+  /* A graphics card that is not there: with hardware acceleration off, browsers either refuse
+     WebGL2 or run this shader on the processor at a few frames a second. Asked on a spare canvas,
+     because one that has held WebGL can never hold the plain eye (js/eye2d.js). */
+  function hasCard() {
+    try {
+      const g = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); if (!g) return false;
+      const e = g.getExtension('WEBGL_debug_renderer_info'), name = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+      g.getExtension('WEBGL_lose_context')?.loseContext(); return !/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name);
+    } catch { return false; }
+  }
 
   window.Eye3D = {
-    ok: false,
+    ok: false, plain: false,
+    /* Hands the picture to the plain eye, on a fresh canvas in the same place. */
+    toPlain() {
+      if (this.plain) return true; this.ok = false; const c = cv.cloneNode(); cv.replaceWith(c); cv = c;
+      return (this.plain = Eye2D.init(cv));
+    },
     get quality() { return quality; }, set quality(q) { quality = q; },
     tear: [0, 0],   // the tear as last drawn: [how far it has run (0..1.04), its print (0 = none)]
     TEAR_BOX: [-472, 176, -430, 188 + 109.92 * 1.04 + 12 + 2],   // the tear's bounds when fully run, viewBox
@@ -713,14 +728,14 @@
     pose() { return { dive: cam.d, turn: cam.spin, pupil: cam.pupil }; },
     init(canvas, img) {
       cv = canvas; iris = img || null;
+      if (!hasCard()) return this.toPlain();
       try {
         gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
-        if (!gl) return false;
+        if (!gl) return this.toPlain();
         setup(iris);
-        cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.ok = false; });
-        cv.addEventListener('webglcontextrestored', () => { try { setup(iris); this.ok = true; } catch { /* stay off */ } });
+        cv.addEventListener('webglcontextlost', () => this.toPlain());
         this.ok = true;
-      } catch (err) { console.warn('eye3d off:', err.message); this.ok = false; }
+      } catch (err) { console.warn('eye3d off:', err.message); return this.toPlain(); }
       return this.ok;
     },
     /* The iris texture, once decoded, when init() ran without it. */
@@ -733,6 +748,7 @@
       gl.generateMipmap(gl.TEXTURE_2D);
     },
     draw(s) {
+      if (this.plain) return Eye2D.draw(s);
       if (!this.ok) return;
       const k = backing(s.vw, s.vh);
       const w = Math.max(1, Math.round(s.vw * k)), h = Math.max(1, Math.round(s.vh * k));

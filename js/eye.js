@@ -367,7 +367,7 @@
     for (let i = 0; i < n; i++) {
       if (open[i]) continue;
       const y = open[i + 1] ? L.y : open[i - 1] ? R.y : null;
-      if (y !== null) { out[i * 2] = y + 4; out[i * 2 + 1] = y - 4; }
+      if (y !== null) out[i * 2] = out[i * 2 + 1] = y;   // the two lids meet in one point (closed past each other, as a shut column is, they crossed here in a small x)
     }
     out.open = o;
     return out;
@@ -431,8 +431,8 @@
     out[3] = Math.max(0, Math.min(1, o));
     return out;
   }
-  /* The wet line's run along the lower lid, viewBox x: the SVG waterline's span (t .1 to .86). */
-  const wetSpan = [bez(G.lower, 0.1).x, bez(G.lower, 0.86).x];
+  /* The wet line's run along the lower lid, viewBox x: from just past the foot of the caruncle, so the two never cross, to t .86. */
+  const wetSpan = [bez(G.lower, 0.16).x, bez(G.lower, 0.86).x];
 
   window.EyeKit = { spiralSVG, glossSVG, buildLids, lidRows, lidWidths, lidMarks, MARK_TAIL, MARK_CAR, wetSpan, taper, taperPoly, P };
 })();

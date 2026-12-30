@@ -180,4 +180,19 @@ window.SITE = {
       ['banesocials', 'socials.bxne.dev', 'https://socials.bxne.dev'],
     ],
   },
+
+  /* Ways to give. One with a `link` opens it; one without is copied when you click it.
+     `scan` is what its QR code holds (the link, if there is one; up to 58 characters). One with
+     neither shows its `value` on a banknote instead. `note` goes under the value. */
+  donate: {
+    body: 'Donating helps support me and my projects.',
+    ways: [
+      { name: 'StreamElements', value: 'bxne0', link: 'https://streamelements.com/bxne0/tip' },
+      { name: 'GitHub Sponsors', value: 'b-x-n-e', link: 'https://github.com/sponsors/b-x-n-e' },
+      { name: 'Cash App', value: '$israel', note: 'chill it was available' },
+      { name: 'Bitcoin', value: 'bc1q42zny3nsqfcj5p336gk7rcqjhjvv3ufy4y6sep', scan: 'bitcoin:bc1q42zny3nsqfcj5p336gk7rcqjhjvv3ufy4y6sep' },
+      { name: 'Ethereum', value: '0x6B57f42a2b82feFc92356546786580f247FdB754', scan: '0x6B57f42a2b82feFc92356546786580f247FdB754' },
+      { name: 'Solana', value: 'BqbhDNxEcAFU71X7WwnreCsnQ98pNGZQTC57rJwqVGgK', scan: 'BqbhDNxEcAFU71X7WwnreCsnQ98pNGZQTC57rJwqVGgK' },
+    ],
+  },
 };
